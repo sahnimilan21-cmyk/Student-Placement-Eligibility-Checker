@@ -2,6 +2,31 @@
 
 A beginner-friendly Java terminal project for managing student academic records and checking placement eligibility.
 
+## Web dashboard
+
+Placement Studio is a responsive web interface built with Java, HTML, CSS and JDBC. It uses an embedded H2 database and requires no JavaScript or separate database server.
+
+### Run on Windows
+
+Install a JDK 17 or newer and make sure `java` and `javac` are on your PATH. Open PowerShell in the project folder and run
+
+```powershell
+.\run-dashboard.ps1
+```
+
+Open **http://localhost:8080** in your browser. Press Ctrl+C in the terminal to stop the server. To use another port, run `.\run-dashboard.ps1 8081`.
+
+If PowerShell blocks scripts, run the following commands directly from the project folder
+
+```powershell
+javac -encoding UTF-8 -cp "web\lib\h2-2.3.232.jar" -d web\out web\PlacementWeb.java
+java -cp "web\out;web\lib\h2-2.3.232.jar" PlacementWeb
+```
+
+The dashboard includes an overview, student and company forms, eligibility matching, academic rankings, and a CSV download. The database is stored in `placement_data/dashboard.mv.db`. On first startup, existing `students.txt` and `companies.txt` records are imported from `placement_data`. The original files remain available to the terminal program. Subsequent edits in the terminal files are not automatically synced with the database.
+
+The included H2 JDBC driver is in `web/lib/`. The server listens on the local computer only. It has no user login and is intended for a local college demonstration.
+
 ## Requirements
 
 - Java JDK (so `java` and `javac` commands are available)

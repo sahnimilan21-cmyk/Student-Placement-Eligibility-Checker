@@ -3,3 +3,5 @@
 
 # Student records, company criteria, and generated reports
 placement_data/
+web/out/
+web/*.log

@@ -9,10 +9,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Scanner;
 
-/**
- * Student Placement Eligibility Checker
- * A small terminal-based college project using basic classes, lists and files.
- */
 public class Main {
     private static final Scanner input = new Scanner(System.in);
     private static final List<Student> students = new ArrayList<>();
@@ -277,8 +273,6 @@ public class Main {
         } catch (Exception e) { System.out.println("Could not read student data: " + e.getMessage()); }
     }
 
-    // Copy files from the old location used by earlier versions of the project.
-    // Existing originals are left in place, and files already in placement_data are not replaced.
     private static void migrateOldData() {
         Path oldFolder = Paths.get(System.getProperty("user.home"));
         copyIfMissing(oldFolder.resolve("students.txt"), STUDENT_FILE);
