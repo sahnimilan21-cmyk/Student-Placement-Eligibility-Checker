@@ -8,10 +8,13 @@ import java.sql.*;
 import java.util.*;
 import java.util.concurrent.Executors;
 
+// Runs the browser dashboard and connects it to the H2 database.
 public class PlacementWeb {
+    // H2 stores the database in the project’s placement_data folder.
     static final String DB = "jdbc:h2:./placement_data/dashboard;DB_CLOSE_ON_EXIT=FALSE";
     static final String TOKEN = UUID.randomUUID().toString();
     static Connection connect() throws SQLException { return DriverManager.getConnection(DB, "sa", ""); }
+    // Records hold the student and company fields used by the dashboard.
     record Student(String id, String name, String department, double cgpa, int backlogs) {}
     record Company(String name, double min, int max, String departments) {}
 
@@ -20,6 +23,7 @@ public class PlacementWeb {
         Class.forName("org.h2.Driver");
         initialize();
         int port = args.length == 0 ? 8080 : Integer.parseInt(args[0]);
+        // Listen locally and send browser requests to the request handler.
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.createContext("/", PlacementWeb::handle);
         server.setExecutor(Executors.newFixedThreadPool(6));
@@ -28,6 +32,7 @@ public class PlacementWeb {
         System.out.println("Press Ctrl+C to stop.");
     }
 
+    // Create the tables and import old text records on the first database startup.
     static void initialize() throws Exception {
         try (Connection c = connect(); Statement s = c.createStatement()) {
             s.execute("CREATE TABLE IF NOT EXISTS students (id VARCHAR(80) PRIMARY KEY, name VARCHAR(150) NOT NULL, department VARCHAR(150) NOT NULL, cgpa DOUBLE PRECISION NOT NULL, backlogs INT NOT NULL)");
@@ -55,6 +60,7 @@ public class PlacementWeb {
         }
     }
 
+    // Prepared statements pass values separately from SQL commands.
     static void insertStudent(Connection c, Student s) throws SQLException {
         try (PreparedStatement p = c.prepareStatement("INSERT INTO students VALUES (?,?,?,?,?)")) {
             p.setString(1,s.id()); p.setString(2,s.name()); p.setString(3,s.department()); p.setDouble(4,s.cgpa()); p.setInt(5,s.backlogs()); p.executeUpdate();
@@ -65,6 +71,7 @@ public class PlacementWeb {
             p.setString(1,x.name()); p.setDouble(2,x.min()); p.setInt(3,x.max()); p.setString(4,x.departments()); p.executeUpdate();
         }
     }
+    // Read students in ranking order, using fewer backlogs to break CGPA ties.
     static List<Student> students() throws SQLException {
         List<Student> list = new ArrayList<>();
         try (Connection c=connect(); Statement s=c.createStatement(); ResultSet r=s.executeQuery("SELECT * FROM students ORDER BY cgpa DESC, backlogs ASC, id ASC")) {
@@ -77,11 +84,13 @@ public class PlacementWeb {
             while(r.next()) list.add(new Company(r.getString("name"),r.getDouble("min_cgpa"),r.getInt("max_backlogs"),r.getString("departments")));
         } return list;
     }
+    // A student must satisfy the CGPA, backlog and department requirements.
     static boolean eligible(Student s, Company c) {
         boolean dept=c.departments().isBlank() || c.departments().equalsIgnoreCase("ALL");
         for(String d:c.departments().split(",")) if(d.trim().equalsIgnoreCase(s.department())) dept=true;
         return s.cgpa()>=c.min() && s.backlogs()<=c.max() && dept;
     }
+    // Escape user text before placing it in an HTML page.
     static String esc(Object v) {
         return String.valueOf(v).replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");
     }
@@ -93,6 +102,7 @@ public class PlacementWeb {
             m.put(URLDecoder.decode(p[0],StandardCharsets.UTF_8),URLDecoder.decode(p.length>1?p[1]:"",StandardCharsets.UTF_8));
         } return m;
     }
+    // Route page requests and process submitted student and company forms.
     static void handle(HttpExchange x) throws IOException {
         String route=x.getRequestURI().getPath();
         try {
@@ -180,6 +190,7 @@ public class PlacementWeb {
         if(!s.isEmpty() && "=+-@\t\r".indexOf(s.charAt(0))>=0) s="'"+s;
         return "\""+s.replace("\"","\"\"")+"\"";
     }
+    // Write one CSV row for each eligible student and company pair.
     static void report(HttpExchange x,List<Student> ss,List<Company> cc) throws IOException {
         StringBuilder b=new StringBuilder("Company,Student ID,Student Name,Department,CGPA,Backlogs,Status\r\n");
         for(Company c:cc) for(Student s:ss) if(eligible(s,c)) b.append(csv(c.name())).append(',').append(csv(s.id())).append(',').append(csv(s.name())).append(',').append(csv(s.department())).append(',').append(s.cgpa()).append(',').append(s.backlogs()).append(",Eligible\r\n");
@@ -206,6 +217,7 @@ public class PlacementWeb {
     static String nav(String route,String path,String label,String symbol) {
         return "<a class='nav-link"+(route.equals(path)?" active":"")+"' href='"+path+"'>"+icon(symbol)+"<span>"+label+"</span></a>";
     }
+    // Build the shared page layout, including the sidebar and top bar.
     static String shell(String route,String content) {
         String title=switch(route) {
             case "/students" -> "Students"; case "/companies" -> "Companies";
@@ -239,6 +251,7 @@ public class PlacementWeb {
     static String stat(String label,String value,String detail,String symbol,String tone) {
         return "<article class='stat'><div class='stat-icon "+tone+"'>"+icon(symbol)+"</div><div class='stat-label'>"+label+"</div><div class='stat-value'>"+value+"</div><div class='stat-detail'>"+detail+"</div></article>";
     }
+    // Calculate overview counts and display the highest-ranked students.
     static String dashboard(List<Student> ss,List<Company> cc) {
         long matches=0, qualified=0;
         for(Student s:ss) {
@@ -313,6 +326,7 @@ public class PlacementWeb {
             +"<a class='button secondary' href='"+route+"'>Cancel</a></div></form></section>";
     }
     static String token() { return "<input type='hidden' name='token' value='"+TOKEN+"'>"; }
+    // Show the student form and saved records, including the edit form when selected.
     static String studentPage(List<Student> ss,Map<String,String> q) {
         StringBuilder b=new StringBuilder(head("ACADEMIC RECORDS","Students","Maintain student academic records used in placement checks.",""));
         for(Student s:ss) if(s.id().equals(q.get("edit"))) {
@@ -336,6 +350,7 @@ public class PlacementWeb {
          .append(ss.size()).append(" records in the database</p></div></div>").append(studentTable(ss,false)).append("</section>");
         return b.toString();
     }
+    // Show the company criteria form and saved profiles.
     static String companyPage(List<Company> cc,Map<String,String> q) {
         StringBuilder b=new StringBuilder(head("COMPANY PROFILES","Companies","Define the criteria students must meet for each company.",""));
         for(Company c:cc) if(c.name().equals(q.get("edit"))) {
@@ -366,6 +381,7 @@ public class PlacementWeb {
         }
         return b.append("</section>").toString();
     }
+    // Filter students using the selected company's requirements.
     static String eligibilityPage(List<Student> ss,List<Company> cc,Map<String,String> q) {
         StringBuilder b=new StringBuilder(head("PLACEMENT MATCHING","Eligibility","Review candidates who meet a company's requirements.",""));
         if(cc.isEmpty()) return b.append("<section class='panel'>").append(empty("No company criteria yet.","Add a company before checking eligibility.","/companies","Add company")).append("</section>").toString();
